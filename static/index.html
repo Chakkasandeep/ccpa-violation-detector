@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CCPA Compliance Analyzer — OpenHack 2026</title>
+<style>
+/* ── Reset & Base ──────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --blue-900: #0c1e3c;
+  --blue-800: #0f2d5a;
+  --blue-700: #1a3f7a;
+  --blue-600: #1d54a8;
+  --blue-500: #2563eb;
+  --blue-400: #3b82f6;
+  --blue-300: #60a5fa;
+  --blue-100: #dbeafe;
+  --blue-50:  #eff6ff;
+  --white:    #ffffff;
+  --gray-50:  #f8fafc;
+  --gray-100: #f1f5f9;
+  --gray-200: #e2e8f0;
+  --gray-400: #94a3b8;
+  --gray-600: #475569;
+  --gray-800: #1e293b;
+  --red-600:  #dc2626;
+  --red-100:  #fee2e2;
+  --red-50:   #fff5f5;
+  --green-600:#16a34a;
+  --green-100:#dcfce7;
+  --green-50: #f0fdf4;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+  --shadow:    0 4px 16px rgba(0,0,0,.08), 0 2px 6px rgba(0,0,0,.06);
+  --shadow-lg: 0 10px 40px rgba(0,0,0,.12), 0 4px 12px rgba(0,0,0,.08);
+  --radius:    12px;
+  --radius-sm: 8px;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--gray-50);
+  color: var(--gray-800);
+  min-height: 100vh;
+  line-height: 1.6;
+}
+
+/* ── Hero / Header ─────────────────────────────────────────────────────── */
+.hero {
+  background: linear-gradient(135deg, var(--blue-900) 0%, var(--blue-700) 60%, var(--blue-600) 100%);
+  padding: 0;
+  position: relative;
+  overflow: hidden;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+.hero-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 48px 24px 40px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.2);
+  color: var(--blue-100);
+  padding: 5px 14px;
+  border-radius: 100px;
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+.hero-title {
+  font-size: 2.6rem;
+  font-weight: 800;
+  color: var(--white);
+  line-height: 1.15;
+  margin-bottom: 12px;
+}
+.hero-title span { color: var(--blue-300); }
+.hero-subtitle {
+  color: rgba(255,255,255,.7);
+  font-size: .95rem;
+  max-width: 480px;
+  line-height: 1.7;
+}
+.hero-icon {
+  flex-shrink: 0;
+  width: 100px;
+  height: 100px;
+  background: rgba(255,255,255,.1);
+  border: 2px solid rgba(255,255,255,.15);
+  border-radius: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 3rem;
+  margin-left: auto;
+}
+
+/* ── Status bar ────────────────────────────────────────────────────────── */
+.status-bar {
+  background: var(--blue-800);
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+.status-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255,255,255,.65);
+  font-size: .8rem;
+}
+.stat-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--blue-300);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%,100%{ opacity:1 }
+  50%{ opacity:.4 }
+}
+.stat-dot.ready { background: #22c55e; animation: none; }
+.stat-dot.error { background: var(--red-600); animation: none; }
+.stat-val { color: var(--white); font-weight: 600; }
+
+/* ── Layout ────────────────────────────────────────────────────────────── */
+.wrap {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 36px 24px 48px;
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 28px;
+}
+@media (max-width: 860px) {
+  .wrap { grid-template-columns: 1fr; }
+  .hero-icon { display: none; }
+}
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+.card {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.card-header {
+  background: var(--blue-50);
+  border-bottom: 1px solid var(--blue-100);
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.card-header-icon {
+  width: 32px; height: 32px;
+  background: var(--blue-500);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+.card-title {
+  font-weight: 700;
+  font-size: .9rem;
+  color: var(--blue-900);
+  letter-spacing: .3px;
+}
+.card-body { padding: 24px; }
+
+/* ── Textarea + Analyze ────────────────────────────────────────────────── */
+.textarea-wrap { position: relative; }
+textarea {
+  width: 100%;
+  min-height: 148px;
+  background: var(--gray-50);
+  border: 1.5px solid var(--gray-200);
+  border-radius: var(--radius-sm);
+  color: var(--gray-800);
+  padding: 14px 16px;
+  font-size: .95rem;
+  font-family: inherit;
+  resize: vertical;
+  transition: border-color .2s, box-shadow .2s;
+  line-height: 1.6;
+}
+textarea:focus {
+  outline: none;
+  border-color: var(--blue-400);
+  box-shadow: 0 0 0 3px rgba(59,130,246,.12);
+  background: var(--white);
+}
+textarea::placeholder { color: var(--gray-400); }
+
+.hint {
+  font-size: .75rem;
+  color: var(--gray-400);
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+kbd {
+  background: var(--gray-100);
+  border: 1px solid var(--gray-200);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: .7rem;
+  font-family: inherit;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--blue-500);
+  color: var(--white);
+  border: none;
+  padding: 13px 28px;
+  border-radius: var(--radius-sm);
+  font-size: .95rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 14px;
+  transition: background .2s, transform .15s, box-shadow .2s;
+  box-shadow: 0 2px 8px rgba(37,99,235,.25);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--blue-600);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(37,99,235,.35);
+}
+.btn-primary:active:not(:disabled) { transform: translateY(0); }
+.btn-primary:disabled {
+  background: var(--gray-400);
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* ── Result ────────────────────────────────────────────────────────────── */
+.result {
+  margin-top: 20px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  animation: slideIn .25s ease;
+  display: none;
+}
+@keyframes slideIn {
+  from { opacity:0; transform:translateY(8px); }
+  to   { opacity:1; transform:translateY(0);   }
+}
+
+.result-header {
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.result-body { padding: 16px 20px; }
+
+.result.loading .result-header { background: var(--blue-50); border: 1.5px solid var(--blue-200); border-bottom: none; }
+.result.loading .result-body   { background: var(--white);   border: 1.5px solid var(--blue-200); border-top: none; }
+
+.result.violation .result-header { background: var(--red-50);   border: 1.5px solid #fca5a5; border-bottom: none; }
+.result.violation .result-body   { background: var(--white);    border: 1.5px solid #fca5a5; border-top: none; }
+
+.result.safe .result-header { background: var(--green-50);  border: 1.5px solid #86efac; border-bottom: none; }
+.result.safe .result-body   { background: var(--white);     border: 1.5px solid #86efac; border-top: none; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 100px;
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+}
+.badge-red   { background: var(--red-600);   color: var(--white); }
+.badge-green { background: var(--green-600); color: var(--white); }
+.badge-blue  { background: var(--blue-500);  color: var(--white); }
+
+.result-label {
+  font-weight: 700;
+  font-size: 1rem;
+}
+.result-label.red   { color: var(--red-600);   }
+.result-label.green { color: var(--green-600); }
+.result-label.blue  { color: var(--blue-500);  }
+
+.result-desc { color: var(--gray-600); font-size: .88rem; margin-top: 2px; }
+
+.articles-list { list-style: none; margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.articles-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: var(--red-50);
+  border: 1px solid #fca5a5;
+  border-left: 3px solid var(--red-600);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: .88rem;
+  color: var(--gray-800);
+  font-weight: 500;
+}
+.articles-list li::before {
+  content: '⚠';
+  color: var(--red-600);
+  font-size: .9rem;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* ── Quick Tests ───────────────────────────────────────────────────────── */
+.quick-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.qbtn {
+  background: var(--white);
+  border: 1.5px solid var(--gray-200);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: all .18s;
+  display: block;
+  width: 100%;
+}
+.qbtn:hover { border-color: var(--blue-400); transform: translateX(3px); box-shadow: var(--shadow-sm); }
+.qlabel {
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .6px;
+  text-transform: uppercase;
+  display: block;
+  margin-bottom: 3px;
+}
+.qbtn.v .qlabel { color: var(--red-600); }
+.qbtn.c .qlabel { color: var(--green-600); }
+.qbtn.v { border-left: 3px solid var(--red-600); }
+.qbtn.c { border-left: 3px solid var(--green-600); }
+.qtext { font-size: .8rem; color: var(--gray-600); line-height: 1.45; }
+
+/* ── Stack info ────────────────────────────────────────────────────────── */
+.stack-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.stack-item {
+  background: var(--blue-50);
+  border: 1px solid var(--blue-100);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+.stack-label { font-size: .68rem; color: var(--blue-600); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.stack-val   { font-size: .82rem; color: var(--blue-900); font-weight: 600; margin-top: 2px; }
+
+/* ── Footer ────────────────────────────────────────────────────────────── */
+footer {
+  background: var(--blue-900);
+  color: rgba(255,255,255,.5);
+  text-align: center;
+  padding: 20px;
+  font-size: .78rem;
+  margin-top: 8px;
+}
+footer span { color: var(--blue-300); font-weight: 600; }
+
+/* ── Spinner ───────────────────────────────────────────────────────────── */
+.spinner {
+  display: inline-block;
+  width: 16px; height: 16px;
+  border: 2.5px solid rgba(37,99,235,.2);
+  border-top-color: var(--blue-500);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+  vertical-align: middle;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- ── Hero ──────────────────────────────────────────────────────────────── -->
+<div class="hero">
+  <div class="hero-inner">
+    <div>
+      <div class="hero-badge">🏆 OpenHack 2026 · CSA, IISc</div>
+      <h1 class="hero-title">CCPA Compliance<br><span>Violation Analyzer</span></h1>
+      <p class="hero-subtitle">
+        Hybrid RAG (BAAI/bge-small-en-v1.5 + BM25 + RRF) powered by
+        <strong style="color:#fff">Phi-3 Mini 3.8B</strong> — detects California
+        Consumer Privacy Act violations in real-time.
+      </p>
+    </div>
+    <div class="hero-icon">🛡️</div>
+  </div>
+
+  <!-- Status bar -->
+  <div class="status-bar">
+    <div class="status-inner">
+      <div class="stat-item">
+        <div class="stat-dot" id="sdot"></div>
+        <span>System: <span class="stat-val" id="sStatus">Connecting…</span></span>
+      </div>
+      <div class="stat-item">📚 Sections indexed: <span class="stat-val" id="sCount">—</span></div>
+      <div class="stat-item">🔍 Retrieval methods: <span class="stat-val">3 (Vector + BM25 + Direct)</span></div>
+      <div class="stat-item">🤖 Model: <span class="stat-val">Phi-3-mini 3.8B</span></div>
+      <div class="stat-item">📊 Analyses run: <span class="stat-val" id="sTotal">0</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Main layout ────────────────────────────────────────────────────────── -->
+<div class="wrap">
+
+  <!-- LEFT: Analyze panel -->
+  <div>
+
+    <!-- Input card -->
+    <div class="card" style="margin-bottom:24px">
+      <div class="card-header">
+        <div class="card-header-icon">🔍</div>
+        <div>
+          <div class="card-title">Analyze Business Practice</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="textarea-wrap">
+          <textarea id="pi"
+            placeholder="Describe a business data-handling practice to check for CCPA violations…
+
+Example: We sell customer browsing history and precise geolocation data to advertising networks without notifying users or offering any opt-out option."></textarea>
+        </div>
+        <div class="hint">Press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to analyze</div>
+        <br>
+        <button class="btn-primary" id="ab" onclick="analyze()">
+          🔎 Analyze for CCPA Violations
+        </button>
+
+        <!-- Result -->
+        <div class="result" id="res">
+          <div class="result-header" id="rh"></div>
+          <div class="result-body" id="rb"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stack card -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-icon">⚙️</div>
+        <div class="card-title">Technology Stack</div>
+      </div>
+      <div class="card-body">
+        <div class="stack-grid">
+          <div class="stack-item"><div class="stack-label">API</div><div class="stack-val">FastAPI</div></div>
+          <div class="stack-item"><div class="stack-label">PDF Parsing</div><div class="stack-val">PyMuPDF</div></div>
+          <div class="stack-item"><div class="stack-label">Embeddings</div><div class="stack-val">BAAI/bge-small-en-v1.5</div></div>
+          <div class="stack-item"><div class="stack-label">Vector DB</div><div class="stack-val">ChromaDB (in-memory)</div></div>
+          <div class="stack-item"><div class="stack-label">Keyword Search</div><div class="stack-val">rank_bm25</div></div>
+          <div class="stack-item"><div class="stack-label">Fusion</div><div class="stack-val">Reciprocal Rank Fusion</div></div>
+          <div class="stack-item"><div class="stack-label">LLM</div><div class="stack-val">Phi-3 Mini 3.8B</div></div>
+          <div class="stack-item"><div class="stack-label">Guard Layer</div><div class="stack-val">Rule-based regex</div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT: Quick tests -->
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-icon">⚡</div>
+        <div class="card-title">Quick Test Cases</div>
+      </div>
+      <div class="card-body">
+        <div class="quick-grid">
+
+          <button class="qbtn v" onclick="qt('We are selling our customers\\'s personal information to third-party data brokers without informing them or giving them a chance to opt out.')">
+            <span class="qlabel">🔴 Violation</span>
+            <span class="qtext">Selling to data brokers without opt-out or notice</span>
+          </button>
+
+          <button class="qbtn v" onclick="qt('Our company collects browsing history, geolocation, and biometric data from users but our privacy policy doesn\\'t mention any of this.')">
+            <span class="qlabel">🔴 Violation</span>
+            <span class="qtext">Undisclosed data collection in privacy policy</span>
+          </button>
+
+          <button class="qbtn v" onclick="qt('A customer asked us to delete their data but we are ignoring their request and keeping all records.')">
+            <span class="qlabel">🔴 Violation</span>
+            <span class="qtext">Ignoring verified consumer deletion request</span>
+          </button>
+
+          <button class="qbtn v" onclick="qt('We charge customers who opted out of data selling a higher price for the same service.')">
+            <span class="qlabel">🔴 Violation</span>
+            <span class="qtext">Discriminatory pricing for opt-out consumers</span>
+          </button>
+
+          <button class="qbtn v" onclick="qt('We are collecting and selling personal data of 14-year-old users without getting their parent\\'s consent.')">
+            <span class="qlabel">🔴 Violation</span>
+            <span class="qtext">Selling minor data without parental consent</span>
+          </button>
+
+          <button class="qbtn c" onclick="qt('Our company provides a clear privacy policy and allows customers to opt out of data selling at any time.')">
+            <span class="qlabel">🟢 Compliant</span>
+            <span class="qtext">Clear privacy policy with opt-out option</span>
+          </button>
+
+          <button class="qbtn c" onclick="qt('We deleted all personal data within 45 days after receiving the consumer\\'s verified request.')">
+            <span class="qlabel">🟢 Compliant</span>
+            <span class="qtext">Proper deletion within required window</span>
+          </button>
+
+          <button class="qbtn c" onclick="qt('Can we schedule a team meeting for next Monday to discuss the project?')">
+            <span class="qlabel">🟢 Unrelated</span>
+            <span class="qtext">Meeting scheduling — no CCPA relevance</span>
+          </button>
+
+          <button class="qbtn c" onclick="qt('Our website has a Do Not Sell My Personal Information link on the homepage as required.')">
+            <span class="qlabel">🟢 Compliant</span>
+            <span class="qtext">Proper opt-out link on homepage</span>
+          </button>
+
+          <button class="qbtn c" onclick="qt('We provide equal service and pricing to all customers regardless of whether they exercise their privacy rights.')">
+            <span class="qlabel">🟢 Compliant</span>
+            <span class="qtext">Non-discriminatory practices</span>
+          </button>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  CCPA Compliance Analyzer — <span>OpenHack 2026</span> &nbsp;·&nbsp; CSA, IISc &nbsp;·&nbsp;
+  Phi-3 Mini 3.8B · BAAI/bge-small-en-v1.5 · ChromaDB · BM25 · RRF
+</footer>
+
+<script>
+let totalRuns = 0;
+
+// ── Status polling ────────────────────────────────────────────────────────────
+async function pingHealth() {
+  try {
+    const r = await fetch('/health');
+    const d = await r.json();
+    const ok = d.status === 'ok';
+    document.getElementById('sStatus').textContent = ok ? 'Online ✓' : 'Error';
+    const dot = document.getElementById('sdot');
+    dot.className = 'stat-dot ' + (ok ? 'ready' : 'error');
+  } catch {
+    document.getElementById('sStatus').textContent = 'Offline';
+    document.getElementById('sdot').className = 'stat-dot error';
+  }
+}
+
+async function fetchSections() {
+  try {
+    const r = await fetch('/sections');
+    const d = await r.json();
+    document.getElementById('sCount').textContent = d.count;
+  } catch {}
+}
+
+// ── Quick test ────────────────────────────────────────────────────────────────
+function qt(text) {
+  document.getElementById('pi').value = text;
+  document.getElementById('res').style.display = 'none';
+  document.getElementById('pi').focus();
+  document.getElementById('pi').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ── Analyze ───────────────────────────────────────────────────────────────────
+async function analyze() {
+  const prompt = document.getElementById('pi').value.trim();
+  if (!prompt) return;
+
+  const btn = document.getElementById('ab');
+  const res = document.getElementById('res');
+  const rh  = document.getElementById('rh');
+  const rb  = document.getElementById('rb');
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Analyzing…';
+
+  res.className = 'result loading';
+  res.style.display = 'block';
+  rh.innerHTML = '<span class="badge badge-blue">⏳ Processing</span> <span class="result-label blue" style="margin-left:6px">Running Hybrid RAG + Phi-3 analysis…</span>';
+  rb.innerHTML = '<span style="color:#64748b;font-size:.87rem">Retrieving CCPA sections → LLM analysis → Guard layer validation…</span>';
+
+  try {
+    const t0 = Date.now();
+    const resp = await fetch('/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt })
+    });
+    if (!resp.ok) throw new Error(`Server error ${resp.status}`);
+    const d = await resp.json();
+    const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+
+    totalRuns++;
+    document.getElementById('sTotal').textContent = totalRuns;
+
+    if (d.harmful) {
+      res.className = 'result violation';
+      rh.innerHTML = `
+        <span class="badge badge-red">🚨 Violation Detected</span>
+        <span class="result-label red" style="margin-left:8px">CCPA Violation Found</span>
+        <span style="margin-left:auto;font-size:.78rem;color:#94a3b8">${elapsed}s</span>`;
+      const items = d.articles.map(a => `<li>${a}</li>`).join('');
+      rb.innerHTML = `
+        <p style="color:#475569;font-size:.87rem;margin-bottom:4px">The following CCPA sections are violated:</p>
+        <ul class="articles-list">${items}</ul>`;
+    } else {
+      res.className = 'result safe';
+      rh.innerHTML = `
+        <span class="badge badge-green">✅ No Violation</span>
+        <span class="result-label green" style="margin-left:8px">CCPA Compliant</span>
+        <span style="margin-left:auto;font-size:.78rem;color:#94a3b8">${elapsed}s</span>`;
+      rb.innerHTML = `<p style="color:#475569;font-size:.87rem">This practice appears CCPA-compliant or is unrelated to data privacy.</p>`;
+    }
+  } catch (e) {
+    res.className = 'result';
+    res.style.display = 'block';
+    rh.style.cssText = 'background:#fffbeb;border:1.5px solid #fbbf24;border-bottom:none;padding:14px 20px;';
+    rh.innerHTML = `<span class="badge" style="background:#d97706;color:#fff">⚠ Error</span>`;
+    rb.style.cssText = 'background:#fff;border:1.5px solid #fbbf24;border-top:none;padding:16px 20px;';
+    rb.innerHTML = `<span style="color:#92400e;font-size:.87rem">${e.message}</span>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '🔎 Analyze for CCPA Violations';
+  }
+}
+
+// ── Keyboard shortcut ─────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('pi').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.ctrlKey) analyze();
+  });
+  pingHealth();
+  fetchSections();
+  setInterval(pingHealth, 30000);
+});
+</script>
+</body>
+</html>

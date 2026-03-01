@@ -1,0 +1,18 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.env
+
+# Test outputs
+test_results.json
+
+# Large model cache (downloaded at runtime, not committed)
+.cache/
+
+# OS
+.DS_Store
+Thumbs.db
